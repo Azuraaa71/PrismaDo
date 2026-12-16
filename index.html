@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daftar Tugas & Aktivitas</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="app-body">
+  <!-- Ambient Glass Background Orbs -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-container">
+    <!-- Header, Progress & Statistics Chart -->
+    <header class="glass-card card-main">
+      <div class="header-top">
+        <div>
+          <h1 class="app-title">Daftar Tugas</h1>
+          <p id="today-date" class="app-date"></p>
+        </div>
+        <div class="glass-subtle progress-box">
+          <div class="progress-meta">
+            <div class="progress-kicker">Progres</div>
+            <div id="progress-text" class="progress-value">0 / 0 selesai</div>
+          </div>
+          <div class="progress-ring-wrap">
+            <svg class="progress-svg" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(99, 102, 241, 0.16)" stroke-width="3.5"></circle>
+              <circle id="progress-ring" cx="18" cy="18" r="15.5" fill="none" stroke="#4f46e5" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="97.39" stroke-dashoffset="97.39"></circle>
+            </svg>
+            <span id="progress-pct" class="progress-pct">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="quick-stats">
+        <div class="glass-subtle stat-box">
+          <div id="stat-total" class="stat-num stat-num-total">0</div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="glass-subtle stat-box">
+          <div id="stat-active" class="stat-num stat-num-active">0</div>
+          <div class="stat-label">Aktif</div>
+        </div>
+        <div class="glass-subtle stat-box">
+          <div id="stat-done" class="stat-num stat-num-done">0</div>
+          <div class="stat-label">Selesai</div>
+        </div>
+      </div>
+
+      <!-- Collapsible Statistics Area Chart -->
+      <div class="stats-section">
+        <div class="stats-header">
+          <button id="toggle-stats-btn" type="button" aria-expanded="true" class="stats-toggle-btn">
+            <span class="glass-subtle icon-badge">
+              <i id="stats-chevron" data-lucide="chevron-down" class="icon-sm chevron-icon is-rotated"></i>
+            </span>
+            <div>
+              <h2 class="stats-title">Statistik Grafik</h2>
+              <p id="chart-subtitle" class="stats-subtitle">Ringkasan tugas aktif dan selesai</p>
+            </div>
+          </button>
+
+          <div id="chart-period-tabs" class="glass-subtle period-tabs">
+            <button type="button" data-period="daily" class="period-tab is-active">Daily</button>
+            <button type="button" data-period="weekly" class="period-tab">Weekly</button>
+            <button type="button" data-period="monthly" class="period-tab">Monthly</button>
+          </div>
+        </div>
+
+        <div id="stats-collapse-panel" class="collapse-panel is-open mt-3">
+          <div class="collapse-inner">
+            <div class="glass-subtle chart-box">
+              <div class="chart-canvas-wrap">
+                <canvas id="stats-chart"></canvas>
+              </div>
+              <div class="chart-footer">
+                <div class="chart-legend">
+                  <span class="legend-item"><span class="dot dot-blue"></span>Aktif</span>
+                  <span class="legend-item"><span class="dot dot-sky"></span>Selesai</span>
+                </div>
+                <div class="chart-rate">
+                  <span id="chart-rate-badge" class="rate-badge">0%</span>
+                  <span class="rate-label">rasio selesai</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Add Task Form with Glassmorphic Expand/Collapse -->
+    <section class="glass-card card-section z-30">
+      <form id="add-task-form">
+        <div class="add-row">
+          <input
+            id="task-title-input"
+            type="text"
+            placeholder="Tambah tugas atau aktivitas baru..."
+            required
+            class="glass-input flex-1"
+          />
+          <div class="add-actions">
+            <button id="toggle-add-options-btn" type="button" aria-expanded="true" class="glass-subtle btn-options">
+              <i data-lucide="sliders-horizontal" class="icon-xs text-indigo"></i>
+              <span>Opsi</span>
+              <i id="add-options-chevron" data-lucide="chevron-down" class="icon-xs chevron-icon is-rotated"></i>
+            </button>
+            <button type="submit" class="btn-primary">
+              <i data-lucide="plus" class="icon-sm"></i>
+              <span>Tambah</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="add-options-panel" class="collapse-panel is-open mt-3">
+          <div class="collapse-inner">
+            <div class="glass-subtle options-box">
+              <div class="options-grid">
+                <!-- Custom Glass Dropdown: Label -->
+                <div class="rel-wrap" data-dropdown="add-label">
+                  <span class="field-label">Label</span>
+                  <input type="hidden" id="task-category-input" value="belajar" />
+                  <button type="button" data-dropdown-trigger="add-label" class="dropdown-trigger">
+                    <span class="dropdown-display" data-dropdown-display="add-label"></span>
+                    <i data-lucide="chevron-down" class="icon-sm text-muted chevron-icon shrink-0"></i>
+                  </button>
+                  <div data-dropdown-menu="add-label" class="dropdown-panel is-closed glass-menu dropdown-menu"></div>
+                </div>
+
+                <!-- Custom Glass Dropdown: Priority -->
+                <div class="rel-wrap" data-dropdown="add-priority">
+                  <span class="field-label">Prioritas</span>
+                  <input type="hidden" id="task-priority-input" value="sedang" />
+                  <button type="button" data-dropdown-trigger="add-priority" class="dropdown-trigger">
+                    <span class="dropdown-display" data-dropdown-display="add-priority"></span>
+                    <i data-lucide="chevron-down" class="icon-sm text-muted chevron-icon shrink-0"></i>
+                  </button>
+                  <div data-dropdown-menu="add-priority" class="dropdown-panel is-closed glass-menu dropdown-menu"></div>
+                </div>
+
+                <!-- Custom Glass Calendar Picker -->
+                <div class="rel-wrap" data-dropdown="add-date">
+                  <span class="field-label">Tenggat (opsional)</span>
+                  <input type="hidden" id="task-due-input" value="" />
+                  <button type="button" data-dropdown-trigger="add-date" class="dropdown-trigger">
+                    <span class="dropdown-display" data-dropdown-display="add-date">
+                      <span class="text-muted">Pilih tanggal...</span>
+                    </span>
+                    <i data-lucide="calendar" class="icon-sm text-muted shrink-0"></i>
+                  </button>
+                  <div data-dropdown-menu="add-date" class="dropdown-panel is-closed glass-menu calendar-menu"></div>
+                </div>
+              </div>
+
+              <div>
+                <label for="task-note-input" class="field-label">Catatan singkat (opsional)</label>
+                <input
+                  id="task-note-input"
+                  type="text"
+                  placeholder="Detail tambahan, link materi, atau sub-aktivitas..."
+                  class="glass-input-sm"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Task List & Custom Labels -->
+    <section class="glass-card card-section z-20">
+      <div class="filter-stack">
+        <div class="label-bar">
+          <div id="category-tabs" class="label-tabs"></div>
+          <button id="manage-labels-btn" type="button" class="btn-manage-labels">
+            <i data-lucide="tags" class="icon-xs"></i>
+            <span>Kelola Label</span>
+          </button>
+        </div>
+
+        <div class="search-bar-row">
+          <div class="search-wrap">
+            <i data-lucide="search" class="icon-sm search-icon"></i>
+            <input id="search-input" type="text" placeholder="Cari tugas..." class="glass-input search-input" />
+          </div>
+          <div class="filter-actions">
+            <div class="rel-wrap status-wrap" data-dropdown="status-filter">
+              <input type="hidden" id="status-filter" value="all" />
+              <button type="button" data-dropdown-trigger="status-filter" aria-label="Filter status" class="dropdown-trigger dropdown-trigger-sm">
+                <span class="truncate" data-dropdown-display="status-filter">Semua Status</span>
+                <i data-lucide="chevron-down" class="icon-xs text-muted chevron-icon shrink-0"></i>
+              </button>
+              <div data-dropdown-menu="status-filter" class="dropdown-panel is-closed glass-menu status-menu"></div>
+            </div>
+
+            <button id="clear-done-btn" type="button" class="btn-clear-done">
+              <i data-lucide="trash-2" class="icon-xs"></i>
+              <span>Hapus Selesai</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <ul id="task-list" class="task-list"></ul>
+
+      <div id="empty-state" class="hidden empty-state">
+        <div class="empty-icon">
+          <i data-lucide="check-circle-2" class="icon-lg"></i>
+        </div>
+        <p class="empty-title">Belum ada tugas di tampilan ini</p>
+        <p class="empty-desc">Tambahkan tugas baru di atas atau ubah filter label.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Edit Task Modal -->
+  <div id="edit-modal" class="hidden modal-backdrop">
+    <div class="glass-menu modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">Edit Tugas</h2>
+        <button id="close-modal-btn" type="button" aria-label="Tutup" class="btn-icon-close">
+          <i data-lucide="x" class="icon-md"></i>
+        </button>
+      </div>
+      <form id="edit-task-form" class="modal-form">
+        <input type="hidden" id="edit-task-id" />
+        <div>
+          <label for="edit-title-input" class="field-label">Judul Tugas</label>
+          <input id="edit-title-input" type="text" required class="modal-input" />
+        </div>
+        <div class="modal-grid-2">
+          <div class="rel-wrap" data-dropdown="edit-label">
+            <span class="field-label">Label</span>
+            <input type="hidden" id="edit-category-input" value="belajar" />
+            <button type="button" data-dropdown-trigger="edit-label" class="dropdown-trigger modal-trigger">
+              <span class="dropdown-display" data-dropdown-display="edit-label"></span>
+              <i data-lucide="chevron-down" class="icon-sm text-muted chevron-icon shrink-0"></i>
+            </button>
+            <div data-dropdown-menu="edit-label" class="dropdown-panel is-closed glass-menu dropdown-menu modal-menu"></div>
+          </div>
+
+          <div class="rel-wrap" data-dropdown="edit-priority">
+            <span class="field-label">Prioritas</span>
+            <input type="hidden" id="edit-priority-input" value="sedang" />
+            <button type="button" data-dropdown-trigger="edit-priority" class="dropdown-trigger modal-trigger">
+              <span class="dropdown-display" data-dropdown-display="edit-priority"></span>
+              <i data-lucide="chevron-down" class="icon-sm text-muted chevron-icon shrink-0"></i>
+            </button>
+            <div data-dropdown-menu="edit-priority" class="dropdown-panel is-closed glass-menu dropdown-menu modal-menu"></div>
+          </div>
+        </div>
+
+        <div class="rel-wrap" data-dropdown="edit-date">
+          <span class="field-label">Tenggat (opsional)</span>
+          <input type="hidden" id="edit-due-input" value="" />
+          <button type="button" data-dropdown-trigger="edit-date" class="dropdown-trigger modal-trigger">
+            <span class="dropdown-display" data-dropdown-display="edit-date">
+              <span class="text-muted">Pilih tanggal...</span>
+            </span>
+            <i data-lucide="calendar" class="icon-sm text-muted shrink-0"></i>
+          </button>
+          <div data-dropdown-menu="edit-date" class="dropdown-panel is-closed glass-menu calendar-menu modal-cal"></div>
+        </div>
+
+        <div>
+          <label for="edit-note-input" class="field-label">Catatan (opsional)</label>
+          <input id="edit-note-input" type="text" placeholder="Tambahkan catatan..." class="modal-input" />
+        </div>
+        <div class="modal-footer">
+          <button id="cancel-edit-btn" type="button" class="btn-cancel">Batal</button>
+          <button type="submit" class="btn-save">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Label Manager Modal -->
+  <div id="label-modal" class="hidden modal-backdrop">
+    <div class="glass-menu modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">Kelola Custom Label</h2>
+        <button id="close-label-modal-btn" type="button" aria-label="Tutup" class="btn-icon-close">
+          <i data-lucide="x" class="icon-md"></i>
+        </button>
+      </div>
+
+      <form id="add-label-form" class="label-form">
+        <div class="label-form-row">
+          <input id="new-label-name" type="text" placeholder="Nama label baru (misal: Kuliah, Hobi)..." required maxlength="28" class="modal-input flex-1" />
+          <button type="submit" class="btn-save shrink-0">Buat</button>
+        </div>
+        <div class="color-picker-row">
+          <span class="color-picker-label">Warna:</span>
+          <div id="label-color-picker" class="color-picker-dots"></div>
+        </div>
+      </form>
+
+      <div id="custom-labels-list" class="custom-labels-list"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden toast-box"></div>
+
+  <!-- Modular App Scripts -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/utils.js"></script>
+  <script defer src="js/components.js"></script>
+  <script defer src="js/chart.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
