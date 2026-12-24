@@ -22,8 +22,14 @@ Persona, segmentasi, dan kebutuhan aksesibilitas rinci belum ditetapkan (**Open*
 | PR-06 | Task Detail dibuka sebagai modal | Approved |
 | PR-07 | Create Task menggunakan halaman/form penuh | Approved |
 | PR-08 | Tampilan kalender default adalah week view | Approved |
-| PR-09 | Archive menjadi halaman terpisah | Approved |
+| PR-09 | Archive menjadi halaman terpisah dan hanya berisi task berstatus completed | Approved |
 | PR-10 | Project Management dan Notes ditunda ke tahap berikutnya | Approved |
+| PR-11 | Menyelesaikan task otomatis memindahkannya dari Task ke Archive | Approved |
+| PR-12 | Task di Archive dapat diaktifkan kembali melalui aksi uncheck; task kembali ke Task | Approved |
+| PR-13 | Task aktif dapat dihapus permanen | Approved |
+| PR-14 | Task completed di Archive tidak dapat dihapus langsung; harus diaktifkan kembali terlebih dahulu | Approved |
+| PR-15 | Task aktif tidak dapat dipindahkan ke Archive secara manual | Approved |
+| PR-16 | Riwayat event tetap dipertahankan ketika task dihapus | Approved |
 
 ## 4. Ruang lingkup produk
 ### Fondasi yang sudah ada
@@ -39,7 +45,7 @@ Fitur di atas merupakan baseline yang pernah ditinjau; perilaku aktual harus tet
 - Desktop shell dan navigasi multi-halaman.
 - Task management yang tetap berfungsi offline.
 - Calendar dengan default week view.
-- Archive sebagai halaman terpisah.
+- Archive sebagai halaman terpisah untuk task completed.
 - Riwayat aktivitas permanen.
 - Akun personal dan sinkronisasi cloud.
 
@@ -54,7 +60,8 @@ Fitur di atas merupakan baseline yang pernah ditinjau; perilaku aktual harus tet
 - Aplikasi tidak boleh kehilangan perubahan lokal saat koneksi terputus.
 - Status sinkronisasi harus dapat dipahami pengguna.
 - Error penyimpanan/sinkronisasi harus terlihat dan dapat ditindaklanjuti; jangan ditelan diam-diam.
-- Riwayat permanen harus memiliki kebijakan retensi dan penghapusan yang konsisten.
+- Riwayat permanen harus memiliki kebijakan retensi dan penghapusan yang konsisten, termasuk untuk penghapusan akun/data cloud.
 - Perilaku UI harus konsisten saat loading, empty, error, offline, dan konflik data.
+- Validasi status harus ditegakkan oleh business logic, bukan hanya dengan menyembunyikan tombol di UI.
 
 Target numerik performa, recovery, dan reliability belum ditetapkan (**Open**).
