@@ -15,7 +15,7 @@ Urutan berikut adalah rekomendasi kerja, belum menjadi jadwal atau komitmen rili
 - Pertahankan perilaku inti dashboard.
 - Implementasi create/edit/detail task.
 - Calendar week view.
-- Archive setelah lifecycle disepakati.
+- Archive dengan lifecycle active/completed yang telah disepakati.
 - Activity event log.
 
 ### Phase 2 — Account and cloud sync
@@ -33,7 +33,7 @@ Urutan berikut adalah rekomendasi kerja, belum menjadi jadwal atau komitmen rili
 ## 2. Open questions — product
 - Batas MVP final dan definisi selesai.
 - Task fields tambahan: subtasks, recurrence, reminders, attachments.
-- Archive, soft delete, permanent delete.
+- Detail tambahan task seperti subtasks, recurrence, reminders, dan attachments.
 - Calendar views selain week.
 - Search, filters, sorting, bulk actions.
 - Account lifecycle: logout, account deletion, export.
@@ -48,4 +48,4 @@ Urutan berikut adalah rekomendasi kerja, belum menjadi jadwal atau komitmen rili
 - Automated test framework dan release/update pipeline.
 
 ## 4. Gate sebelum implementasi besar
-Jangan memulai implementasi sinkronisasi penuh sebelum model data, ownership, revision, deletion semantics, dan konflik ditetapkan. Jangan memulai fitur Archive sebelum lifecycle task disepakati.
+Jangan memulai implementasi sinkronisasi penuh sebelum ownership, revision, deletion/tombstone semantics, ordering/dependency operasi, dan conflict resolution ditetapkan. Lifecycle Archive telah disepakati; implementasinya tetap bergantung pada kesiapan model data dan migration.
