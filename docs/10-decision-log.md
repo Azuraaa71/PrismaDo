@@ -207,3 +207,50 @@ Untuk setiap perubahan:
   - FIFO lokal tidak menyelesaikan konflik lintas perangkat. Revision/version dan conflict resolution pada D-028 tetap wajib.
   - Coalescing di masa depan memerlukan keputusan baru mengenai keamanan semantik, preservasi Activity History, idempotency, dan pembaruan dependency references.
 - Dokumen terdampak: Offline & Sync Strategy, Technical Architecture, Roadmap & Open Questions.
+
+
+### D-030 — Generic tombstone dan server-authoritative conflict resolution
+- Status: Approved (prinsip); detail retensi dan implementasi lanjutan masih terbuka
+- Tanggal: 2026-12-25
+- Konteks: PrismaDo offline-first dan akan berkembang melampaui Task/Label. Perangkat yang lama offline tidak boleh menghidupkan kembali entitas yang sudah dihapus atau menimpa perubahan yang lebih dahulu diterima server.
+- Keputusan:
+  1. Terapkan Generic Tombstone Protocol pada setiap domain entity yang memiliki identitas stabil, disinkronkan ke cloud, dan dapat dihapus. Ini bukan kewajiban untuk setiap tabel database. Activity Events tetap append-only; Outbox adalah transport record; relasi murni dikelola melalui lifecycle entitas terkait kecuali kelak memiliki lifecycle independen.
+  2. Tombstone di-scope dengan identitas akun dan entitas, sekurangnya kombinasi `account_id + entity_type + entity_id`. ID entitas yang sudah dihapus tidak digunakan kembali; pembuatan ulang memakai ID baru.
+  3. Server menjadi otoritas untuk state cloud. Setiap operasi update membawa `base_revision`; server memvalidasi revision dan menerapkan operasi secara atomik. Operasi pertama yang berhasil di-commit menjadi state terbaru yang sah.
+  4. Operasi stale ditolak, tidak di-retry sebagai payload lama, dan perangkat menerima canonical state/revision terbaru dari server. Setelah reconciliation berhasil disimpan secara lokal, perangkat menampilkan state server. Perangkat lain memperoleh state yang sama melalui incremental sync saat kembali online; perangkat yang sedang offline tidak dapat dijamin ter-update sampai tersambung kembali.
+  5. Konflik revision bukan kegagalan transien dan tidak masuk `retry_wait`. Operasi konflik ditahan sebagai `blocked` dengan reason terstruktur, lalu direkonsiliasi. Operasi baru hanya boleh dibuat setelah state terbaru diketahui dan keputusan domain yang sah dibuat; gunakan `operation_id` baru jika payload/semantik berubah.
+  6. Server harus menyimpan tombstone dan hasil idempotency secara atomik dengan penghapusan domain entity. Tombstone harus ikut dalam initial/incremental sync agar perangkat lama menghapus salinan stale dan menolak operasi lama.
+  7. Retensi tombstone harus melindungi akun dari resurrection oleh perangkat yang lama offline. Retensi tanpa batas selama akun aktif adalah rekomendasi desain, tetapi durasi final dan interaksi dengan device revocation/account deletion masih memerlukan keputusan eksplisit. Penghapusan akun dan kewajiban privasi memiliki proses purge tersendiri.
+- Alternatif: hard delete tanpa tombstone; tombstone hanya untuk Task/Label; last-write-wins berbasis jam perangkat; merge otomatis semua field.
+- Konsekuensi:
+  - Setiap syncable entity memerlukan server revision dan kontrak operasi yang version-aware.
+  - Server perlu mengirim canonical entity state atau mekanisme fetch yang terikat pada revision ketika menolak operasi stale.
+  - Client harus menerapkan snapshot dan status operasi lokal secara atomik agar crash di tengah reconciliation tidak meninggalkan state campuran.
+  - Tombstone memerlukan account scoping, device identity/authorization, revision ordering, serta dukungan initial dan incremental sync.
+  - Kebijakan merge field-level tidak diasumsikan. Untuk v1, first accepted write wins pada tingkat entity revision; perubahan stale tidak otomatis digabung.
+  - Perangkat yang offline akan konvergen ketika berhasil melakukan sync, bukan secara real-time saat terputus.
+- Dokumen terdampak: Offline & Sync Strategy, Technical Architecture, Data Model & Lifecycle, Roadmap & Open Questions.
+
+### D-031 — Project adalah workspace terisolasi; Inbox dan Label memiliki scope Project
+- Status: Approved
+- Tanggal: 2026-12-25
+- Konteks: Pengguna menginginkan Project sebagai dunia/workspace yang terpisah, bukan folder lintas konteks. Task harus tetap bisa dibuat tanpa pengguna membuat Project sendiri.
+- Keputusan:
+  1. Setiap akun memiliki Inbox sebagai system-defined workspace yang dibuat otomatis dan menjadi tujuan default Task.
+  2. Custom Project bersifat opsional dan dibuat oleh pengguna. Inbox tidak dapat dihapus atau diubah menjadi custom Project.
+  3. Setiap Task tepat berada di satu Project pada satu waktu; tidak ada membership Task ke beberapa Project.
+  4. Setiap Label dimiliki tepat satu Project. Label tidak dibuat otomatis; Project baru dan Inbox dimulai tanpa Label. Pengguna membuat Label secara eksplisit.
+  5. Task dapat memiliki nol atau banyak Label, tetapi seluruh Label yang terhubung harus dimiliki Project yang sama dengan Task.
+  6. Label dengan nama/normalized_name yang sama boleh ada di Project berbeda. Keunikan nama Label ditegakkan dalam scope Project, yaitu `(project_id, normalized_name)`, menggunakan aturan Unicode normalization D-026.
+  7. Memindahkan Task active antar-Project mempertahankan identitas dan atribut Task, melepaskan seluruh relasi Label lama, tidak menghapus Label dari Project asal, dan tidak membuat/memasang Label otomatis di Project tujuan. Task di Project tujuan menjadi tanpa Label sampai pengguna memilih Label di sana.
+  8. Task completed bersifat read-only. Task completed tidak dapat diedit atau dipindahkan; pengguna harus reopen terlebih dahulu. Setelah active, Task dapat dipindahkan dengan aturan di atas.
+- Alternatif: Task tanpa Project; satu Task berada di banyak Project; Label global; membuat Label default otomatis; memindahkan Label bersama Task.
+- Konsekuensi:
+  - Data model menggunakan `tasks.project_id` dan `labels.project_id`; tidak membutuhkan tabel many-to-many `task_projects`.
+  - Database harus menjamin Task dan Label yang terhubung berasal dari akun dan Project yang sama, bukan hanya mengandalkan validasi UI.
+  - Relasi `task_labels` tetap many-to-many dan opsional.
+  - Operasi pemindahan Task harus atomik: catat Project asal/tujuan dan Label yang dilepas, hapus relasi Task-Label, ubah `project_id`, tulis Activity Events, dan enqueue operasi sync dalam satu transaksi lokal.
+  - Activity History perlu mempertahankan snapshot identitas/nama Label yang dilepas agar timeline tetap dapat dibaca setelah Label berubah atau dihapus.
+  - Kebijakan penghapusan Custom Project beserta Task dan Label di dalamnya belum ditetapkan oleh keputusan ini; jangan mengasumsikan cascade atau pemindahan otomatis sebelum keputusan tersendiri.
+- Dokumen terdampak: Product Requirements, Data Model & Lifecycle, Offline & Sync Strategy, Information Architecture.
+
