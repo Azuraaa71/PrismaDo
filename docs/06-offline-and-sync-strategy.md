@@ -93,7 +93,40 @@ Operasi `processing` harus memiliki `lease_owner`, `lease_token`, dan `lease_exp
 - Outbox adalah mekanisme transportasi; bukan pengganti Activity History yang menjadi riwayat aktivitas produk.
 
 
-## 4. Conflict resolution
+## 4. Operation ordering and dependencies
+
+**Approved baseline (D-029): hybrid ordering with no operation coalescing.**
+
+### 4.1 Ordering model
+- Apply FIFO ordering per logical entity stream. An entity stream is identified by the stable pair `entity_type` + `entity_id`; do not infer identity from mutable fields or timestamps.
+- Operations for the same entity must be applied in their local creation order. A later operation is not eligible while an earlier operation in that stream is unresolved (including `pending`, `processing`, `retry_wait`, or `blocked`).
+- Operations for independent entity streams may be processed concurrently, subject to worker capacity and explicit dependencies.
+- Cross-entity dependencies must be represented explicitly by referenced prerequisite `operation_id` values. A dependent operation is eligible only after every prerequisite has reached `synced`.
+- The dependency relation must be acyclic. Reject dependency cycles before enqueueing or before dispatch; a cycle must never be left to stall silently.
+- Use a durable local sequence/order value within each entity stream (or an equivalent transactionally enforced ordering mechanism). Wall-clock timestamps are not a reliable ordering primitive.
+- Preserve stable `operation_id` values across retries, as required by D-028.
+
+### 4.2 Dependency examples and domain rules
+- Task lifecycle: `task.create -> task.update -> task.complete` remains ordered within the task stream.
+- Label lifecycle: `label.create -> label.rename` remains ordered within the label stream.
+- Task-label relation creation depends on both the task and label existing remotely; its operation must reference the prerequisite create operations when those entities are not yet confirmed synced.
+- Deleting a label must not race with relation changes. Treat label deletion and removal of its task-label relations as one server-atomic domain operation (preferred), or explicitly model and order every affected relation removal before label deletion. The chosen server contract must ensure no dangling relation and must preserve the already-approved rule that tasks and other labels remain.
+- Offline task create followed by permanent task delete is not collapsed into a no-op in v1. Preserve both operations in order so the server-side deletion and audit/activity semantics remain explicit. The delete operation depends on the create operation being applied first.
+- A `task.deleted` snapshot/activity event remains distinct from transport ordering; outbox cleanup must not erase the product Activity History.
+
+### 4.3 Blocked streams and independent progress
+- If an operation becomes `blocked`, later operations in the same entity stream must not overtake it. They remain ineligible until the blocked operation is repaired/resolved and its dependency chain can proceed.
+- A dependent operation whose prerequisite is blocked must not be sent. Keep it distinguishable as waiting on a prerequisite; do not automatically classify it as a new permanent failure merely because the prerequisite is blocked.
+- A blocked stream must not prevent unrelated entity streams from syncing.
+- When an explicit conflict resolution replaces an operation payload, create a new `operation_id` as required by D-028 and update downstream dependency references through a recorded, atomic resolution procedure. Never mutate the identity or payload of an operation already used as an idempotency key.
+
+### 4.4 No operation coalescing in v1
+- Do not merge, overwrite, or discard queued operations in the initial sync implementation.
+- Each logical domain change retains its own operation identity and order, including create-then-update, repeated updates, complete/reopen, and create-then-delete sequences.
+- This increases queue volume and may send intermediate states, but simplifies deterministic recovery, idempotency, debugging, and correspondence with Activity History.
+- Any future coalescing requires a separate approved decision defining which operations are semantically safe to combine, how event history is preserved, and how idempotency/dependency references are rewritten.
+
+## 5. Conflict resolution
 - Jangan mengandalkan timestamp perangkat semata untuk menentukan pemenang konflik.
 - Gunakan revision/version server dan simpan informasi konflik.
 - Merge field-level hanya untuk field yang aman digabung.
@@ -107,6 +140,5 @@ Operasi `processing` harus memiliki `lease_owner`, `lease_token`, dan `lease_exp
 - Realtime subscription vs polling.
 - Conflict UI dan aturan last-writer/manual merge.
 - Kebijakan retensi konkret dan jadwal cleanup record `synced`.
-- Ordering/dependency operasi untuk entity yang sama (misalnya create sebelum update/delete), termasuk apakah operasi tertentu boleh dikoaleskan.
 - Telemetry dan observability sync.
 - Behavior ketika akun logout atau sesi kedaluwarsa saat offline.
