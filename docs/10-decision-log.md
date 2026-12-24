@@ -26,6 +26,11 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 | D-018 | Task aktif dapat dihapus permanen | Delete hanya dari menu Task untuk status active |
 | D-019 | Task di Archive tidak dapat dihapus langsung | Pengguna harus reopen dahulu, lalu delete dari Task |
 | D-020 | Tidak ada manual archive untuk task aktif | Archive hanya berisi task berstatus completed |
+| D-021 | Satu task dapat memiliki banyak label | Relasi many-to-many menggunakan tabel penghubung task_labels |
+| D-022 | Penghapusan label tidak menghapus task | Hapus label menghapus relasi label-task terkait; task dan label lain tetap ada |
+| D-023 | Activity History berorientasi timeline | Tidak menjanjikan rekonstruksi penuh state masa lalu atau undo otomatis |
+| D-024 | Activity event menggunakan delta payload dengan deletion snapshot | Event biasa menyimpan detail perubahan; task.deleted menyimpan snapshot ringkas |
+| D-025 | Payload event memiliki versi | activity_events menyimpan event_version untuk evolusi kontrak payload |
 
 ### D-015 — Task hanya memiliki status active dan completed
 - Status: Approved
@@ -75,12 +80,52 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 - Konsekuensi: Semua item Archive memiliki status `completed`.
 - Dokumen terdampak: Product Requirements, Information Architecture, Data Model & Lifecycle.
 
+### D-021 — Satu task dapat memiliki banyak label
+- Status: Approved
+- Konteks: Pengguna perlu mengelompokkan satu task ke beberapa label sekaligus.
+- Keputusan: Relasi task dan label bersifat many-to-many dan dimodelkan melalui tabel `task_labels`, bukan kolom `label_id` tunggal di `tasks`.
+- Alternatif: Membatasi satu label per task atau menyimpan daftar label dalam JSON di tabel task.
+- Konsekuensi: Kombinasi task-label harus unik. Penghapusan relasi tidak menghapus task.
+- Dokumen terdampak: Data Model & Lifecycle.
+
+### D-022 — Penghapusan label tidak menghapus task
+- Status: Approved
+- Konteks: Label dapat digunakan bersama oleh banyak task; menghapus label tertentu tidak boleh menghapus task atau label lain.
+- Keputusan: Menghapus label menghapus record relasi terkait di `task_labels`. Task tetap ada dan label lainnya tetap terhubung.
+- Alternatif: Menolak penghapusan label yang sedang digunakan atau menghapus task terkait.
+- Konsekuensi: Cascade delete hanya berlaku dari label ke baris relasi `task_labels`, bukan ke task. Event label tetap menyimpan konteks yang dibutuhkan timeline.
+- Dokumen terdampak: Data Model & Lifecycle.
+
+### D-023 — Activity History berorientasi timeline
+- Status: Approved
+- Konteks: Tujuan Activity History adalah memperlihatkan aktivitas yang terjadi, kapan, dan oleh siapa.
+- Keputusan: Timeline tidak ditujukan untuk merekonstruksi seluruh state task pada waktu lampau atau menyediakan undo otomatis.
+- Alternatif: Event sourcing penuh dengan kemampuan replay/reconstruction.
+- Konsekuensi: Payload event dapat lebih ringkas dan berorientasi pada deskripsi perubahan.
+- Dokumen terdampak: Data Model & Lifecycle.
+
+### D-024 — Activity event menggunakan delta payload dengan deletion snapshot
+- Status: Approved
+- Konteks: Timeline perlu menyimpan detail perubahan tanpa menduplikasi seluruh state task pada setiap event.
+- Keputusan: Event perubahan biasa menyimpan delta yang relevan; event `task.deleted` menyimpan snapshot ringkas task sebelum record dihapus.
+- Alternatif: Snapshot lengkap pada setiap event atau delta murni termasuk pada delete.
+- Konsekuensi: Rekonstruksi penuh state masa lalu tidak dijamin; event tetap harus memiliki konteks cukup agar timeline dapat dibaca setelah objek terkait dihapus.
+- Dokumen terdampak: Data Model & Lifecycle.
+
+### D-025 — Payload event memiliki versi
+- Status: Approved
+- Konteks: Struktur payload dapat berkembang selama aplikasi dikembangkan.
+- Keputusan: Setiap event menyimpan `event_version` agar pembaca timeline dapat menafsirkan format payload sesuai versinya.
+- Alternatif: Mengandalkan format payload tunggal tanpa versioning.
+- Konsekuensi: Parser timeline harus version-aware dan kompatibel dengan payload historis.
+- Dokumen terdampak: Data Model & Lifecycle.
+
 ## Proposed architecture decisions
 | ID | Rancangan | Status/Catatan |
 |---|---|---|
 | P-001 | SQLite sebagai local database | Proposed; validasi library dan migrasi |
 | P-002 | Transactional outbox untuk sync | Proposed |
-| P-003 | Append-only activity event log | Proposed sebagai mekanisme implementasi untuk memenuhi permanent history |
+| P-003 | Append-only activity event log | Mekanisme implementasi yang dipilih untuk memenuhi permanent history |
 | P-004 | Electron main/preload/renderer boundary | Baseline keamanan yang harus diterapkan |
 | P-005 | Supabase RLS dan publishable key | Harus diuji sebelum rilis |
 | P-006 | safeStorage untuk material sesi sensitif | Proposed |

@@ -18,6 +18,7 @@ Label disimpan terpisah di localStorage. Bentuk persis skema target SQLite/Postg
 Entitas konseptual target:
 - `tasks`: keadaan terkini setiap task.
 - `labels`: label/kategori yang dapat dipakai ulang.
+- `task_labels`: tabel penghubung many-to-many antara task dan label.
 - `activity_events`: catatan append-only tentang aktivitas/perubahan.
 - `sync_outbox`: operasi lokal yang menunggu sinkronisasi.
 - `sync_metadata`: cursor/revision/status sinkronisasi per akun atau perangkat.
@@ -57,7 +58,7 @@ Tidak diperlukan status `archived` terpisah. Archive adalah tampilan/filter untu
 - Delete hanya diizinkan untuk task berstatus `active`.
 - Task completed di Archive tidak dapat dihapus langsung. Pengguna harus reopen terlebih dahulu, lalu menghapusnya dari menu Task.
 - Penghapusan task bersifat permanen terhadap record task.
-- Sebelum record task dihapus, catat event `task.deleted` dengan snapshot data task agar riwayat tetap dapat dipahami.
+- Sebelum record task dihapus, catat event `task.deleted` dengan snapshot ringkas data task agar riwayat tetap dapat dipahami.
 - Event history tidak boleh ikut terhapus bersama task.
 
 ### Archive constraints
@@ -66,14 +67,15 @@ Tidak diperlukan status `archived` terpisah. Archive adalah tampilan/filter untu
 - Isi Archive ditentukan oleh `status = 'completed'`.
 - UI tidak menawarkan aksi Delete untuk item Archive; aturan ini juga wajib ditegakkan pada business logic/data access layer.
 
-## 4. Conceptual task fields
+## 4. Conceptual entities and relationships
+
+### Tasks
 Rancangan awal field tabel `tasks`:
 | Field | Makna |
 |---|---|
 | `id` | ID unik task, stabil lintas perangkat |
 | `title` | Judul task |
 | `note` | Catatan/deskripsi opsional |
-| `label_id` | Referensi label, nullable sesuai aturan label |
 | `priority` | Prioritas task |
 | `status` | `active` atau `completed` |
 | `due_at` | Waktu/tanggal jatuh tempo |
@@ -81,59 +83,162 @@ Rancangan awal field tabel `tasks`:
 | `updated_at` | Waktu perubahan terakhir |
 | `completed_at` | Waktu completion saat ini; NULL jika active |
 
-Field, tipe SQL, constraint, index, dan strategi timestamp final masih perlu ditetapkan dalam schema design.
+Kolom `label_id` tidak ditempatkan pada `tasks` karena satu task dapat memiliki banyak label.
+
+### Labels
+Rancangan awal field tabel `labels`:
+- `id`
+- `name`
+- `color`
+- `created_at`
+- `updated_at`
+
+### Task-label relationship
+Satu task dapat memiliki banyak label, dan satu label dapat digunakan oleh banyak task. Relasi many-to-many dikelola oleh tabel `task_labels`:
+- `task_id`
+- `label_id`
+- `created_at`
+
+Kandidat primary key adalah gabungan `(task_id, label_id)` untuk mencegah relasi duplikat. Foreign key dari `task_labels` ke `tasks` dan `labels` dapat menggunakan cascade delete pada tabel penghubung saja. Menghapus label akan menghapus relasi label tersebut dari seluruh task, tetapi tidak menghapus task dan tidak mengubah relasi ke label lain.
+
+Contoh: task "Mengerjakan EAS" memiliki label "Mata Kuliah Reguler", "EAS", dan "Kuliah". Ketika label "EAS" dihapus, task tetap ada dengan dua label yang tersisa.
+
+Constraint, tipe SQL, index, dan strategi timestamp final masih perlu ditetapkan dalam schema design.
 
 ## 5. Permanent activity history
 
-**Approved:** riwayat tugas/aktivitas dipertahankan secara permanen sebagai requirement produk. Model yang dipilih adalah append-only event history.
+**Approved:** riwayat tugas/aktivitas dipertahankan secara permanen sebagai requirement produk. Activity History berorientasi pada **timeline aktivitas**: pengguna perlu mengetahui apa yang terjadi, kapan, dan oleh siapa. Activity History bukan fitur untuk merekonstruksi seluruh kondisi task pada waktu lampau atau mengembalikan task ke state sebelumnya.
 
-Event minimum yang diperlukan:
+### Event storage approach
+Gunakan pendekatan **delta event**, dengan snapshot ringkas khusus untuk event penghapusan task:
+- Event perubahan biasa hanya menyimpan detail yang relevan terhadap aktivitas tersebut.
+- Event yang mengubah nilai menyimpan nilai sebelum dan sesudah jika relevan.
+- Event label menyimpan ID dan nama label agar timeline tetap terbaca setelah label dihapus atau diganti nama.
+- Event `task.deleted` menyimpan snapshot ringkas task sebelum record task dihapus.
+- Snapshot tidak disimpan untuk setiap perubahan; rekonstruksi penuh state masa lalu bukan tujuan sistem.
+
+### Event taxonomy awal
+Task events:
 - `task.created`
-- `task.updated`
+- `task.title_updated`
+- `task.note_updated`
+- `task.priority_updated`
+- `task.due_date_updated`
+- `task.label_added`
+- `task.label_removed`
 - `task.completed`
 - `task.reopened`
 - `task.deleted`
 
-Event label dapat ditambahkan ketika lifecycle label dirinci.
+Label events:
+- `label.created`
+- `label.renamed`
+- `label.color_updated`
+- `label.deleted`
 
-Rancangan konseptual `activity_events`:
-- `id`
-- `entity_type`
-- `entity_id`
-- `event_type`
-- `payload_json` — termasuk snapshot yang relevan, khususnya pada `task.deleted`
-- `occurred_at`
-- `actor_id`
-- `device_id`
+Event taxonomy dapat diperluas melalui keputusan dan perubahan dokumentasi yang eksplisit. Hindari membuat event jika tidak ada perubahan aktual.
+
+### Conceptual activity_events fields
+- `id`: UUID event.
+- `entity_type`: jenis objek, misalnya `task` atau `label`.
+- `entity_id`: ID objek terkait; referensi logis, bukan foreign key cascade.
+- `event_type`: nama event dari taxonomy.
+- `event_version`: versi struktur payload event.
+- `payload_json`: detail perubahan dalam JSON.
+- `occurred_at`: waktu kejadian.
+- `actor_id`: identitas pengguna, nullable untuk konteks sistem yang sesuai.
+- `device_id`: identitas perangkat asal, nullable bila belum tersedia.
+
+### Payload conventions
+Setiap event memiliki kontrak payload sesuai `event_type`. Contoh berikut bersifat konseptual:
+
+Task dibuat:
+```json
+{
+  "title": "Mengerjakan EAS",
+  "priority": "high"
+}
+```
+
+Judul diubah:
+```json
+{
+  "old_value": "Mengerjakan EAS",
+  "new_value": "Mengerjakan EAS Semester 2"
+}
+```
+
+Label dihapus dari task:
+```json
+{
+  "label_id": "label-002",
+  "label_name": "EAS"
+}
+```
+
+Task diselesaikan:
+```json
+{
+  "completed_at": 1798200000000
+}
+```
+
+Task dibuka kembali:
+```json
+{
+  "previous_completed_at": 1798200000000
+}
+```
+
+Task dihapus:
+```json
+{
+  "snapshot": {
+    "title": "Mengerjakan EAS",
+    "note": "Persiapan ujian akhir semester",
+    "priority": "high",
+    "labels": [
+      { "id": "label-001", "name": "Mata Kuliah Reguler" },
+      { "id": "label-002", "name": "EAS" },
+      { "id": "label-003", "name": "Kuliah" }
+    ]
+  }
+}
+```
 
 Ketentuan:
-- `entity_id` adalah referensi logis; jangan gunakan foreign key dengan cascade delete dari task ke event.
-- Event harus tetap bermakna walaupun record task sudah tidak ada.
-- Koreksi/perubahan dicatat sebagai event baru, bukan mengubah jejak historis sebelumnya.
-- Update task + insert event harus berada dalam satu transaksi database.
+- Payload harus menyimpan konteks minimum agar timeline dapat dibaca tanpa mengambil record task/label yang mungkin sudah dihapus.
+- Untuk event yang menyebut label, simpan nama label saat event terjadi; jangan hanya mengandalkan lookup ke tabel `labels`.
+- `event_version` digunakan untuk evolusi format payload. Perubahan format harus tetap dapat dibaca melalui version-aware parser/migration.
+- Event bersifat append-only. Koreksi dicatat sebagai event baru, bukan mengubah jejak historis lama.
+- `entity_id` adalah referensi logis; jangan gunakan foreign key dengan cascade delete dari task/label ke event.
+- Timeline tidak menjanjikan rekonstruksi penuh task pada tanggal tertentu maupun undo otomatis dari event.
+- Update task/relasi label + insert event harus berada dalam satu transaksi database.
 - Delete task + insert event snapshot + pencatatan operasi sync harus berada dalam satu transaksi database.
-- Untuk operasi yang disinkronkan, perubahan lokal dan outbox harus ditulis atomik agar tidak ada perubahan yang hilang dari antrean sync.
+- Penghapusan label + penghapusan relasi task-label + pencatatan event label terkait + operasi sync harus dilakukan secara atomik sesuai desain sync final.
 
 Requirement riwayat permanen tetap membutuhkan kebijakan privasi, retensi, penghapusan akun, dan penghapusan data cloud yang eksplisit. Makna "permanen" tidak boleh ditafsirkan sebagai pengecualian otomatis terhadap kewajiban privasi atau permintaan penghapusan data.
 
 ## 6. Lifecycle transaction expectations
-| Aksi | Perubahan task | Event | Catatan |
+| Aksi | Perubahan domain | Event | Catatan |
 |---|---|---|---|
-| Create | Insert active task | `task.created` | `completed_at = NULL` |
-| Update | Update field task | `task.updated` | Snapshot/delta perlu ditentukan |
+| Create task | Insert active task | `task.created` | `completed_at = NULL` |
+| Update title/note/priority/due date | Update field terkait | Event spesifik | Delta old/new value |
+| Add label | Insert `task_labels` relation | `task.label_added` | Simpan ID dan nama label |
+| Remove label from task | Delete satu `task_labels` relation | `task.label_removed` | Task dan label lain tetap ada |
 | Complete | Set completed + timestamp | `task.completed` | Task berpindah ke Archive |
 | Reopen | Set active + clear timestamp | `task.reopened` | Task kembali ke Task |
-| Delete | Delete active task record | `task.deleted` | Simpan snapshot sebelum delete |
+| Delete task | Delete active task + its task-label relations | `task.deleted` | Simpan snapshot sebelum delete |
+| Delete label | Delete label + related task-label relations | `label.deleted` | Task tetap ada |
 
 Validasi status harus dilakukan di lapisan domain/data, bukan hanya di UI. Transisi delete dari status completed harus ditolak.
 
 ## 7. Remaining database design work
 Sebelum implementasi:
 - Tetapkan primary key dan strategi ID yang aman lintas perangkat.
-- Tetapkan tipe waktu (UTC epoch atau ISO string) dan aturan zona waktu.
-- Tetapkan payload schema/version untuk setiap event.
+- Tetapkan tipe waktu dan aturan zona waktu.
+- Tetapkan kontrak payload lengkap dan versioning untuk setiap event.
 - Tetapkan strategi idempotency dan conflict resolution untuk sync.
-- Tentukan indexing untuk due date, status, label, dan event timeline.
+- Tentukan indexing untuk due date, status, label, event timeline, dan antrean sync.
 - Definisikan migration versioning dan backup/restore.
-- Definisikan perilaku saat label dihapus atau digunakan oleh task.
 - Tetapkan kebijakan penghapusan akun dan data cloud tanpa membuat klaim retensi yang bertentangan dengan privasi.
