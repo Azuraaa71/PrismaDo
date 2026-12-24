@@ -222,7 +222,7 @@ Task dihapus:
   "snapshot": {
     "title": "Mengerjakan EAS",
     "note": "Persiapan ujian akhir semester",
-    "priority": "high",
+    "priority": "P2",
     "labels": [
       { "id": "label-001", "name": "Mata Kuliah Reguler" },
       { "id": "label-002", "name": "EAS" },

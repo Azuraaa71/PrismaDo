@@ -30,6 +30,11 @@ Persona, segmentasi, dan kebutuhan aksesibilitas rinci belum ditetapkan (**Open*
 | PR-14 | Task completed di Archive tidak dapat dihapus langsung; harus diaktifkan kembali terlebih dahulu | Approved |
 | PR-15 | Task aktif tidak dapat dipindahkan ke Archive secara manual | Approved |
 | PR-16 | Riwayat event tetap dipertahankan ketika task dihapus | Approved |
+| PR-17 | Satu task dapat memiliki banyak label melalui relasi many-to-many | Approved |
+| PR-18 | Nama label dinormalisasi secara Unicode-aware dan unik berdasarkan `normalized_name` | Approved |
+| PR-19 | Task menggunakan priority P1–P4 dengan semantik warna tetap dan default awal P4 | Approved |
+| PR-20 | Perubahan domain, activity event, dan operasi outbox disimpan secara atomik | Approved |
+| PR-21 | Sync Outbox menggunakan status pending, processing, retry_wait, synced, dan blocked sesuai state machine | Approved |
 
 ## 4. Ruang lingkup produk
 ### Fondasi yang sudah ada
