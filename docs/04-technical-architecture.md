@@ -86,7 +86,7 @@ Sync Outbox menggunakan lima status resmi sesuai D-028:
 - `synced`: server mengonfirmasi dan ACK tersimpan lokal; status terminal.
 - `blocked`: tidak dapat dilanjutkan otomatis dan memerlukan perbaikan atau resolusi eksplisit.
 
-Transisi, lease recovery, klasifikasi error, exponential backoff dengan full jitter, penghormatan terhadap `Retry-After`, dan idempotency mengikuti spesifikasi pada `06-offline-and-sync-strategy.md`. Perubahan domain, activity event, dan outbox harus berada dalam satu transaksi SQLite. Detail ordering/dependency operasi dan kebijakan cleanup synced masih terbuka; jangan menganggapnya telah diputuskan.
+Transisi, lease recovery, klasifikasi error, exponential backoff dengan full jitter, penghormatan terhadap `Retry-After`, dan idempotency mengikuti spesifikasi pada `06-offline-and-sync-strategy.md`. Perubahan domain, activity event, dan outbox harus berada dalam satu transaksi SQLite. Ordering hybrid per-entity FIFO dengan dependency lintas entity, serta larangan coalescing pada v1, mengikuti D-029 dan `06-offline-and-sync-strategy.md`. Kebijakan cleanup synced masih terbuka.
 
 ## 8. Implementation cautions
 - Native SQLite dependency harus diuji terhadap versi Electron dan proses rebuild.

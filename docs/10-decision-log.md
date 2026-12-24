@@ -34,6 +34,7 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 | D-026 | Label menggunakan normalized-name uniqueness | NFC, trim, Unicode whitespace collapse, dan Unicode case folding; nama display tetap mempertahankan kapitalisasi input |
 | D-027 | Task menggunakan priority P1–P4 dengan semantik warna tetap | P1 Critical/merah, P2 Medium/kuning, P3 Low/biru, P4 Lowest/putih; default awal P4 dan dapat diubah melalui Settings untuk task baru |
 | D-028 | Sync Outbox menggunakan lima status dan retry tanpa batas untuk kegagalan sementara | State machine, lease, idempotency, retry policy, dan blocked recovery dirinci pada Offline & Sync Strategy |
+| D-029 | Sync operation ordering menggunakan hybrid per-entity FIFO + explicit cross-entity dependencies; coalescing tidak digunakan pada v1 | Operasi dalam satu entity stream berurutan; stream independen dapat paralel; dependensi harus synced terlebih dahulu |
 
 ### D-015 — Task hanya memiliki status active dan completed
 - Status: Approved
@@ -182,3 +183,27 @@ Untuk setiap perubahan:
 - Alternatif: Batas percobaan global yang mengubah operasi menjadi blocked; retry langsung tanpa backoff; menghapus record segera setelah ACK.
 - Konsekuensi: Implementasi memerlukan klasifikasi error transien/permanen, jadwal retry, lease dan crash recovery, idempotency server, serta kebijakan cleanup. Retry unlimited hanya berlaku untuk error transien; bukan untuk konflik atau error permanen.
 - Dokumen terdampak: Offline & Sync Strategy, Technical Architecture, Data Model & Lifecycle.
+
+
+### D-029 — Hybrid operation ordering dan no coalescing pada v1
+- Status: Approved
+- Tanggal: 2026-12-25
+- Konteks: Outbox membutuhkan urutan deterministik untuk operasi pada entity yang sama, tetapi global FIFO berisiko menahan seluruh antrean karena satu operasi bermasalah. Relasi lintas entity seperti task-label juga membutuhkan prasyarat eksplisit.
+- Keputusan:
+  1. Gunakan FIFO per logical entity stream yang diidentifikasi oleh pasangan stabil `entity_type` + `entity_id`.
+  2. Operasi dalam stream yang sama diproses sesuai urutan lokal yang durable; operasi berikutnya tidak boleh mendahului operasi sebelumnya yang belum `synced`.
+  3. Stream entity yang independen boleh diproses paralel.
+  4. Dependency lintas entity dinyatakan dengan referensi `operation_id`; operasi dependen baru eligible setelah seluruh prerequisite `synced`.
+  5. Dependency graph harus acyclic. Operasi yang blocked menahan stream/dependent chain terkait, tetapi tidak menghentikan stream independen.
+  6. Tidak ada operation coalescing pada v1. Setiap perubahan domain mempertahankan operation ID dan urutannya sendiri.
+- Alternatif: Global FIFO; dependency graph penuh tanpa baseline per-entity FIFO; menggabungkan atau membuang operasi antrean yang dianggap redundan.
+- Konsekuensi:
+  - Worker memerlukan durable per-entity ordering, dependency eligibility checks, cycle detection, dan mekanisme agar operasi downstream tidak mendahului prerequisite.
+  - Task-label add bergantung pada keberadaan task dan label di server.
+  - Penghapusan label harus atomik di sisi server terhadap penghapusan seluruh relasi task-label terkait, atau memakai urutan eksplisit yang menjamin tidak ada relasi yatim.
+  - Task yang dibuat lalu dihapus ketika offline tetap menghasilkan create lalu delete yang terurut pada v1; keduanya tidak diubah menjadi no-op.
+  - Operasi blocked menahan operasi berikutnya dalam stream yang sama; stream lain tetap dapat berjalan.
+  - No coalescing meningkatkan jumlah operasi dan dapat mengirim intermediate state, tetapi mempertahankan jejak operasi yang mudah dipulihkan dan diaudit. Activity History tetap merupakan sumber timeline produk yang terpisah.
+  - FIFO lokal tidak menyelesaikan konflik lintas perangkat. Revision/version dan conflict resolution pada D-028 tetap wajib.
+  - Coalescing di masa depan memerlukan keputusan baru mengenai keamanan semantik, preservasi Activity History, idempotency, dan pembaruan dependency references.
+- Dokumen terdampak: Offline & Sync Strategy, Technical Architecture, Roadmap & Open Questions.
