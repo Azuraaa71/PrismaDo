@@ -1,0 +1,60 @@
+# Product Requirements
+
+## 1. Product vision
+**Approved:** PrismaDo dikembangkan sebagai aplikasi produktivitas desktop yang ambisius, dengan pengelolaan tugas sebagai fondasi dan ruang untuk kapabilitas produktivitas lain pada tahap berikutnya.
+
+## 2. Target penggunaan
+- Pengguna personal dengan akun pribadi.
+- Pengguna membutuhkan akses tugas saat online maupun offline.
+- Pengguna membutuhkan tampilan kalender dan visualisasi aktivitas.
+- Pengguna membutuhkan riwayat aktivitas jangka panjang.
+
+Persona, segmentasi, dan kebutuhan aksesibilitas rinci belum ditetapkan (**Open**).
+
+## 3. Requirement yang sudah disepakati
+| ID | Requirement | Status |
+|---|---|---|
+| PR-01 | Aplikasi berbentuk desktop app | Approved |
+| PR-02 | Mendukung akun personal | Approved |
+| PR-03 | Data menggunakan pendekatan hybrid local + cloud | Approved |
+| PR-04 | Fungsi inti tetap tersedia tanpa internet | Approved |
+| PR-05 | Riwayat tugas/aktivitas disimpan permanen | Approved |
+| PR-06 | Task Detail dibuka sebagai modal | Approved |
+| PR-07 | Create Task menggunakan halaman/form penuh | Approved |
+| PR-08 | Tampilan kalender default adalah week view | Approved |
+| PR-09 | Archive menjadi halaman terpisah | Approved |
+| PR-10 | Project Management dan Notes ditunda ke tahap berikutnya | Approved |
+
+## 4. Ruang lingkup produk
+### Fondasi yang sudah ada
+- Dashboard To-Do List satu halaman.
+- Pembuatan dan penyimpanan tugas melalui localStorage.
+- Label/kategori dan prioritas.
+- Deadline/tanggal tugas.
+- Grafik aktivitas harian, mingguan, dan bulanan.
+
+Fitur di atas merupakan baseline yang pernah ditinjau; perilaku aktual harus tetap diuji sebelum migrasi.
+
+### Arah pengembangan
+- Desktop shell dan navigasi multi-halaman.
+- Task management yang tetap berfungsi offline.
+- Calendar dengan default week view.
+- Archive sebagai halaman terpisah.
+- Riwayat aktivitas permanen.
+- Akun personal dan sinkronisasi cloud.
+
+### Ditunda
+- Project Management.
+- Notes.
+
+### Belum diputuskan
+- Detail recurring tasks, subtasks, attachments, reminders/notifications, search/filter lanjutan, sharing/collaboration, import/export, onboarding, billing, dan batas MVP final.
+
+## 5. Kualitas produk
+- Aplikasi tidak boleh kehilangan perubahan lokal saat koneksi terputus.
+- Status sinkronisasi harus dapat dipahami pengguna.
+- Error penyimpanan/sinkronisasi harus terlihat dan dapat ditindaklanjuti; jangan ditelan diam-diam.
+- Riwayat permanen harus memiliki kebijakan retensi dan penghapusan yang konsisten.
+- Perilaku UI harus konsisten saat loading, empty, error, offline, dan konflik data.
+
+Target numerik performa, recovery, dan reliability belum ditetapkan (**Open**).
