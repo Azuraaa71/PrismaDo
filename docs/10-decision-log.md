@@ -31,6 +31,8 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 | D-023 | Activity History berorientasi timeline | Tidak menjanjikan rekonstruksi penuh state masa lalu atau undo otomatis |
 | D-024 | Activity event menggunakan delta payload dengan deletion snapshot | Event biasa menyimpan detail perubahan; task.deleted menyimpan snapshot ringkas |
 | D-025 | Payload event memiliki versi | activity_events menyimpan event_version untuk evolusi kontrak payload |
+| D-026 | Label menggunakan normalized-name uniqueness | NFC, trim, Unicode whitespace collapse, dan Unicode case folding; nama display tetap mempertahankan kapitalisasi input |
+| D-027 | Task menggunakan priority P1–P4 dengan semantik warna tetap | P1 Critical/merah, P2 Medium/kuning, P3 Low/biru, P4 Lowest/putih; default awal P4 dan dapat diubah melalui Settings untuk task baru |
 
 ### D-015 — Task hanya memiliki status active dan completed
 - Status: Approved
@@ -119,6 +121,22 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 - Alternatif: Mengandalkan format payload tunggal tanpa versioning.
 - Konsekuensi: Parser timeline harus version-aware dan kompatibel dengan payload historis.
 - Dokumen terdampak: Data Model & Lifecycle.
+
+### D-026 — Label menggunakan normalized-name uniqueness
+- Status: Approved
+- Konteks: Label yang hanya berbeda kapitalisasi atau whitespace tidak seharusnya menjadi duplikat.
+- Keputusan: Bentuk display dinormalisasi dengan NFC, trim whitespace tepi, dan collapse rangkaian whitespace Unicode menjadi satu spasi. `normalized_name` dibuat dengan Unicode case folding dari bentuk display. Keunikan ditegakkan pada `normalized_name`; kapitalisasi asli tetap dipertahankan di `name`.
+- Alternatif: Membandingkan nama mentah, hanya menggunakan lowercase ASCII, atau membiarkan spasi berulang membedakan nama.
+- Konsekuensi: Create, Rename, Import, dan Sync harus menggunakan implementasi normalisasi Unicode-aware yang sama. SQLite `lower()` bawaan tidak cukup untuk Unicode case folding. Migrasi harus mendeteksi dan menyelesaikan collision pada data Label lama sebelum unique index dibuat.
+- Dokumen terdampak: Data Model & Lifecycle.
+
+### D-027 — Task menggunakan priority P1–P4 dengan semantik warna tetap
+- Status: Approved
+- Konteks: Priority merupakan bagian inti dari alur pengelolaan task dan harus mudah dikenali secara konsisten.
+- Keputusan: `P1` adalah Critical (merah, `#DC2626`), `P2` Medium (kuning, `#EAB308`), `P3` Low (biru, `#2563EB`), dan `P4` Lowest (putih, `#FFFFFF`). Urutan prioritas dari tertinggi ke terendah adalah P1 → P2 → P3 → P4. Kode dan warna tidak dapat dikustomisasi. Default awal task baru adalah P4; pengguna dapat mengubah default melalui Settings dan perubahan hanya berlaku untuk task baru.
+- Alternatif: Tiga level, empat level dengan nama generik, atau warna yang dapat dikustomisasi.
+- Konsekuensi: Database membatasi nilai priority ke P1–P4. UI menampilkan kode dan warna serta menjaga kontras P4 pada light/dark theme. Perubahan default tidak mengubah task yang sudah ada.
+- Dokumen terdampak: Data Model & Lifecycle, Product Requirements, UI/UX Guidelines.
 
 ## Proposed architecture decisions
 | ID | Rancangan | Status/Catatan |
