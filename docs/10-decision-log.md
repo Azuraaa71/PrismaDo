@@ -172,3 +172,12 @@ Untuk setiap perubahan:
 - Konsekuensi:
 - Dokumen terdampak:
 ```
+
+
+### D-028 — Sync Outbox menggunakan lima status dan retry tanpa batas untuk kegagalan sementara
+- Status: Approved
+- Konteks: PrismaDo harus tetap dapat digunakan offline dan memulihkan sinkronisasi tanpa kehilangan operasi lokal akibat gangguan jaringan.
+- Keputusan: Sync Outbox memiliki lima status resmi: `pending`, `processing`, `retry_wait`, `synced`, dan `blocked`. Transisi hanya mengikuti tabel state machine pada Offline & Sync Strategy. Kegagalan sementara di-retry tanpa batas jumlah percobaan menggunakan exponential backoff dengan full jitter dan batas backoff 15 menit; `Retry-After` yang valid harus dihormati. `blocked` memerlukan perbaikan/resolusi eksplisit sebelum kembali ke `pending`. Operasi `synced` dipertahankan lokal dan dibersihkan melalui kebijakan retensi terpisah.
+- Alternatif: Batas percobaan global yang mengubah operasi menjadi blocked; retry langsung tanpa backoff; menghapus record segera setelah ACK.
+- Konsekuensi: Implementasi memerlukan klasifikasi error transien/permanen, jadwal retry, lease dan crash recovery, idempotency server, serta kebijakan cleanup. Retry unlimited hanya berlaku untuk error transien; bukan untuk konflik atau error permanen.
+- Dokumen terdampak: Offline & Sync Strategy, Technical Architecture, Data Model & Lifecycle.
