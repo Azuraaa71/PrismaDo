@@ -78,7 +78,17 @@ docs/
 Renderer -> preload API -> validated IPC -> main process service -> SQLite transaction.
 Sync worker membaca outbox -> Supabase API -> menerima acknowledgement/revision -> memperbarui status sync lokal.
 
-## 7. Implementation cautions
+## 7. Sync Outbox baseline
+Sync Outbox menggunakan lima status resmi sesuai D-028:
+- `pending`: siap diproses.
+- `processing`: sedang dikirim/diproses dengan lease aktif.
+- `retry_wait`: menunggu jadwal retry setelah kegagalan sementara.
+- `synced`: server mengonfirmasi dan ACK tersimpan lokal; status terminal.
+- `blocked`: tidak dapat dilanjutkan otomatis dan memerlukan perbaikan atau resolusi eksplisit.
+
+Transisi, lease recovery, klasifikasi error, exponential backoff dengan full jitter, penghormatan terhadap `Retry-After`, dan idempotency mengikuti spesifikasi pada `06-offline-and-sync-strategy.md`. Perubahan domain, activity event, dan outbox harus berada dalam satu transaksi SQLite. Detail ordering/dependency operasi dan kebijakan cleanup synced masih terbuka; jangan menganggapnya telah diputuskan.
+
+## 8. Implementation cautions
 - Native SQLite dependency harus diuji terhadap versi Electron dan proses rebuild.
 - Jangan mengunci Vite, better-sqlite3, atau TypeScript sebelum proof-of-concept.
 - Migrasi dari localStorage perlu backup, validasi, dan strategi rollback.
