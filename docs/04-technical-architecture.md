@@ -93,3 +93,15 @@ Transisi, lease recovery, klasifikasi error, exponential backoff dengan full jit
 - Jangan mengunci Vite, better-sqlite3, atau TypeScript sebelum proof-of-concept.
 - Migrasi dari localStorage perlu backup, validasi, dan strategi rollback.
 - Keputusan teknis baru harus dicatat di Decision Log dan dokumen terkait.
+
+
+## 9. Domain and synchronization invariants (D-030, D-031)
+- Cloud-synchronized, deletable domain entities use a generic account-scoped tombstone protocol. This does not apply indiscriminately to every database table; Activity Events remain append-only and Outbox rows remain transport records.
+- Syncable entities carry server revisions. Mutation requests include `base_revision`; the server atomically accepts only a mutation based on the current revision. The first successful commit wins; device timestamps are not conflict authority.
+- A stale mutation is rejected with the canonical server state/revision. The client reconciles local state transactionally and does not blindly retry or rebase the stale payload. Other devices converge through incremental sync when connected.
+- Revision conflicts are distinct from transient network failures. They do not use `retry_wait`; they are recorded as blocked conflict outcomes and hold the affected entity stream/dependent operations pending reconciliation.
+- Inbox is a system-defined workspace per account and the default destination for new Tasks. Custom Projects are optional.
+- Every Task belongs to exactly one Project; every Label belongs to exactly one Project. Task-Label relations are optional and only valid within the same Project.
+- Moving an active Task between Projects preserves its identity and task fields, detaches its old Labels without deleting those Label entities, and does not automatically attach/create destination Labels. Completed Tasks must be explicitly reopened before editing or moving.
+- Project deletion semantics remain open and must be specified separately; tombstone support alone does not imply cascade deletion.
+
