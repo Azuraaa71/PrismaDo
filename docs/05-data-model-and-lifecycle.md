@@ -76,7 +76,7 @@ Rancangan awal field tabel `tasks`:
 | `id` | ID unik task, stabil lintas perangkat |
 | `title` | Judul task |
 | `note` | Catatan/deskripsi opsional |
-| `priority` | Prioritas task |
+| `priority` | Kode prioritas tetap: `P1`, `P2`, `P3`, atau `P4`; default awal `P4` |
 | `status` | `active` atau `completed` |
 | `due_at` | Waktu/tanggal jatuh tempo |
 | `created_at` | Waktu pembuatan |
@@ -86,12 +86,24 @@ Rancangan awal field tabel `tasks`:
 Kolom `label_id` tidak ditempatkan pada `tasks` karena satu task dapat memiliki banyak label.
 
 ### Labels
-Rancangan awal field tabel `labels`:
+Rancangan field tabel `labels`:
 - `id`
-- `name`
+- `name`: nama untuk display setelah whitespace dirapikan.
+- `normalized_name`: nilai kanonis untuk pemeriksaan keunikan.
 - `color`
 - `created_at`
 - `updated_at`
+
+#### Label name normalization
+**Approved behavior:** normalisasi dilakukan secara konsisten pada Create, Rename, Import, dan Sync:
+1. Unicode normalization NFC.
+2. Trim whitespace di awal dan akhir.
+3. Collapse rangkaian whitespace Unicode menjadi satu spasi ASCII.
+4. Unicode case folding untuk menghasilkan `normalized_name`.
+
+`name` menyimpan bentuk display setelah NFC, trim, dan whitespace collapse, tetapi mempertahankan kapitalisasi yang dimasukkan pengguna. `normalized_name` menyimpan hasil case folding dari bentuk display tersebut. Contoh: `  Mata  Kuliah ` disimpan sebagai `name = 'Mata Kuliah'` dan `normalized_name = 'mata kuliah'`; `MATA KULIAH` menjadi `name = 'MATA KULIAH'` dan `normalized_name = 'mata kuliah'` sehingga ditolak sebagai duplikat.
+
+Implementasi normalisasi harus memakai satu fungsi Unicode-aware dan versi/aturan yang konsisten di seluruh jalur data. Jangan mengandalkan SQLite `lower()` bawaan untuk Unicode case folding. Database menegakkan keunikan melalui unique index pada `normalized_name`. Strategi migrasi untuk label lama yang bertabrakan setelah normalisasi harus diselesaikan sebelum migration dijalankan.
 
 ### Task-label relationship
 Satu task dapat memiliki banyak label, dan satu label dapat digunakan oleh banyak task. Relasi many-to-many dikelola oleh tabel `task_labels`:
@@ -104,6 +116,20 @@ Kandidat primary key adalah gabungan `(task_id, label_id)` untuk mencegah relasi
 Contoh: task "Mengerjakan EAS" memiliki label "Mata Kuliah Reguler", "EAS", dan "Kuliah". Ketika label "EAS" dihapus, task tetap ada dengan dua label yang tersisa.
 
 Constraint, tipe SQL, index, dan strategi timestamp final masih perlu ditetapkan dalam schema design.
+
+### Task priority semantics
+**Approved behavior:** task menggunakan empat kode prioritas tetap dengan urutan `P1` (tertinggi) sampai `P4` (terendah). Kode dan warna merupakan semantik produk dan tidak dapat dikustomisasi pengguna.
+
+| Kode | Makna | Warna |
+|---|---|---|
+| `P1` | Critical | Merah (`#DC2626`) |
+| `P2` | Medium | Kuning (`#EAB308`) |
+| `P3` | Low | Biru (`#2563EB`) |
+| `P4` | Lowest | Putih (`#FFFFFF`) |
+
+Default priority awal untuk task baru adalah `P4`. Pengguna dapat mengubah preferensi default melalui Settings; perubahan preferensi hanya berlaku untuk task yang dibuat setelah perubahan dan tidak mengubah task yang sudah ada. Setiap task tetap menyimpan priority individual. UI harus menampilkan kode selain warna, dan menjaga kontras P4 pada light/dark theme tanpa mengubah warna semantiknya.
+
+Kandidat constraint database: `priority TEXT NOT NULL DEFAULT 'P4' CHECK (priority IN ('P1', 'P2', 'P3', 'P4'))`. Nama field preferensi default dan tabel penyimpanannya masih perlu ditetapkan dalam schema design.
 
 ## 5. Permanent activity history
 
@@ -156,7 +182,7 @@ Task dibuat:
 ```json
 {
   "title": "Mengerjakan EAS",
-  "priority": "high"
+  "priority": "P2"
 }
 ```
 
