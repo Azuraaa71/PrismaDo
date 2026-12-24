@@ -142,3 +142,69 @@ Operasi `processing` harus memiliki `lease_owner`, `lease_token`, dan `lease_exp
 - Kebijakan retensi konkret dan jadwal cleanup record `synced`.
 - Telemetry dan observability sync.
 - Behavior ketika akun logout atau sesi kedaluwarsa saat offline.
+
+
+## 6. Server-authoritative revision conflict resolution (D-030)
+
+### 6.1 Authority and acceptance order
+- Local SQLite is authoritative for immediate local interaction while a device is offline; the cloud server is authoritative for the shared synchronized state.
+- Each syncable domain entity carries a monotonically increasing server revision.
+- Every mutation request includes the entity identity, stable `operation_id`, and `base_revision` observed by the client.
+- The server checks `base_revision` and applies the mutation in one atomic transaction. The first operation that successfully commits against the current revision becomes the accepted state and advances the revision.
+- Do not use device wall-clock timestamps to select a winner. Do not silently overwrite a newer server revision.
+
+### 6.2 Stale operation response
+When `base_revision` does not match the current server revision:
+1. Reject the stale mutation without applying any part of its domain change.
+2. Return a structured revision-conflict result and the canonical current entity state/revision, or a revision-bound fetch token if returning the full state is not appropriate.
+3. Preserve the rejected operation identity and diagnostic result locally; do not retry its old payload as if the failure were transient.
+4. Reconcile the local entity against the canonical server state in a local transaction. Only after the snapshot is safely stored should the UI present the synchronized state.
+5. Other devices receive the canonical state through incremental sync when they reconnect or perform their next sync. Offline devices cannot be updated while disconnected.
+
+### 6.3 Outbox handling and dependencies
+- A revision conflict is not a network error and must not enter `retry_wait`.
+- Keep the rejected operation in `blocked` with a structured reason such as `revision_conflict`; record the server revision and reconciliation outcome.
+- Pause later operations in the same entity stream and operations depending on the rejected operation, consistent with D-029.
+- After canonical state is applied, stale downstream operations must not be blindly replayed. For v1, do not automatically merge or rebase queued changes onto the new revision. Any intentional new mutation requires a new operation with a new `operation_id` and the current `base_revision`.
+- Keep the existing five Outbox statuses from D-028. A separate terminal `superseded` status is not introduced by this decision; whether blocked records need a dedicated resolved/superseded marker is an implementation detail to settle before schema freeze.
+- Reconciliation must be crash-safe. If the app stops midway, it must be safe to fetch/apply the canonical state again without duplicating domain effects or Activity Events.
+
+### 6.4 Entity-level conflict policy for v1
+- Use first accepted write wins at the entity-revision boundary.
+- Do not perform implicit field-level merging in v1, including when two devices changed different fields. This is intentionally conservative and keeps the server result deterministic.
+- A stale operation never reopens a completed Task. Reopening requires an explicit user action that creates a valid operation against the current revision.
+- A completed Task is read-only in the product: edit, move, label changes, and delete are unavailable until the user explicitly reopens it. Enforce this in domain services and server validation, not only in the UI.
+- The exact user-facing treatment of blocked local edits (quietly discard after reconciliation versus offer a recoverable local draft) remains an open UX/data-retention decision; do not silently present a rejected edit as synchronized.
+
+## 7. Generic tombstone propagation (D-030)
+
+### 7.1 Scope
+- Apply tombstones to every domain entity that is both cloud-syncable and deletable and has a stable identity. This is not a requirement for every database table.
+- Activity Events remain append-only history and are not tombstoned through ordinary entity deletion.
+- Outbox rows are transport records, not domain entities.
+- Pure relationship rows are handled atomically by their owning entity lifecycle unless a future decision gives a relationship its own independent lifecycle.
+- Initial candidates include Task, Project, Label, Attachment, Reminder, and Note when those features are implemented as independently syncable/deletable entities.
+
+### 7.2 Identity and server contract
+- Tombstone identity is account-scoped and entity-scoped; enforce uniqueness on `(account_id, entity_type, entity_id)`.
+- Tombstone metadata should include at least deletion time, server revision, deleting operation ID, and enough actor/device context for audit and sync.
+- An entity ID that has been tombstoned must not be reused. A deliberate recreation receives a new ID.
+- Server-side domain deletion, relationship cleanup required by the domain contract, tombstone creation, and idempotency result recording must commit atomically.
+- The server must reject stale create/update operations targeting a tombstoned identity.
+- Tombstones must be included in initial sync and incremental sync so devices remove stale local copies and cannot resurrect deleted entities.
+- Account ownership and device authorization must be checked on every operation; an entity ID alone is never authorization.
+
+### 7.3 Retention and account erasure
+- Tombstone retention must cover the possibility of devices remaining offline for a long period.
+- Indefinite retention while the account remains active is the recommended default, but final retention, device revocation/retirement, and account-erasure behavior remain open until explicitly approved.
+- Account deletion/privacy erasure is a separate authoritative lifecycle. Tombstones and associated personal data must be purged or retained only as legally permitted under that policy.
+
+## 8. Workspace-aware sync invariants (D-031)
+- Inbox is a system-defined Project/workspace per account and the default destination for new Tasks. It cannot be deleted by ordinary user operations.
+- Custom Projects are optional and user-created.
+- Each Task belongs to exactly one Project. Each Label belongs to exactly one Project.
+- A Task may have zero or more Labels; every attached Label must belong to the same Project as the Task.
+- Moving an active Task between Projects is one atomic domain operation: preserve Task identity and task fields, detach all old Task-Label relations, retain the old Project's Label records, and do not auto-create or attach destination Labels.
+- A completed Task cannot be moved or edited until explicitly reopened.
+- Project deletion semantics are not defined here; do not infer cascade behavior from tombstone support.
+
