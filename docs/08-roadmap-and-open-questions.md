@@ -28,7 +28,8 @@ Urutan berikut adalah rekomendasi kerja, belum menjadi jadwal atau komitmen rili
 ### Phase 3 — Hardening and expansion
 - Backup/restore, import/export.
 - Security review, test coverage, packaging, signing, update strategy.
-- Project Management dan Notes hanya setelah prioritas dan requirement disepakati.
+- Project/workspace foundation mengikuti D-031 sebelum fitur Project diperluas.
+- Notes, Attachments, dan Reminders dibangun sebagai domain entity terpisah hanya setelah lifecycle, ownership, dan sync contract masing-masing ditetapkan.
 
 ## 2. Open questions — product
 - Batas MVP final dan definisi selesai.
@@ -44,8 +45,19 @@ Urutan berikut adalah rekomendasi kerja, belum menjadi jadwal atau komitmen rili
 - SQLite library dan strategi native rebuild.
 - TypeScript migration scope.
 - Schema SQL final dan ID strategy.
-- Sync protocol, conflict UX, realtime vs polling.
+- Initial sync, pagination, tombstone retention, device revocation, dan account-erasure policy.
+- Conflict UX untuk rejected offline edits dan recovery/draft retention.
+- Project deletion lifecycle dan kebijakan parent-child.
+- Realtime subscription vs polling.
 - Automated test framework dan release/update pipeline.
 
 ## 4. Gate sebelum implementasi besar
 Jangan memulai implementasi sinkronisasi penuh sebelum ownership, revision, deletion/tombstone semantics, ordering/dependency operasi, dan conflict resolution ditetapkan. Lifecycle Archive telah disepakati; implementasinya tetap bergantung pada kesiapan model data dan migration.
+
+
+## 5. Decisions now established; implementation gates
+- D-030 establishes generic tombstone scope and server-authoritative first-accepted-commit conflict handling. Tombstone retention duration, device retirement, and account-erasure policy remain open.
+- D-031 establishes Inbox, Project isolation, Project-scoped Labels, and Task move behavior.
+- Before sync implementation, define the exact server mutation/response contract, revision storage, atomic reconciliation, and behavior for blocked downstream operations.
+- Before Project deletion implementation, decide what happens to Tasks and Labels owned by a deleted Project. Do not infer cascade behavior from the generic tombstone protocol.
+- Before Attachment implementation, separately define metadata ownership, blob storage lifecycle, upload/download retry, and deletion propagation.
