@@ -33,6 +33,7 @@ Catatan ini menjadi sumber utama untuk menelusuri alasan dan status keputusan. T
 | D-025 | Payload event memiliki versi | activity_events menyimpan event_version untuk evolusi kontrak payload |
 | D-026 | Label menggunakan normalized-name uniqueness | NFC, trim, Unicode whitespace collapse, dan Unicode case folding; nama display tetap mempertahankan kapitalisasi input |
 | D-027 | Task menggunakan priority P1–P4 dengan semantik warna tetap | P1 Critical/merah, P2 Medium/kuning, P3 Low/biru, P4 Lowest/putih; default awal P4 dan dapat diubah melalui Settings untuk task baru |
+| D-028 | Sync Outbox menggunakan lima status dan retry tanpa batas untuk kegagalan sementara | State machine, lease, idempotency, retry policy, dan blocked recovery dirinci pada Offline & Sync Strategy |
 
 ### D-015 — Task hanya memiliki status active dan completed
 - Status: Approved
